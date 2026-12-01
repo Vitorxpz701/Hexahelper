@@ -12,7 +12,8 @@ data class Hint(val fx: Float, val fy: Float, val tx: Float, val ty: Float, val 
 
 object BoardAnalyzer {
 
-    private const val MODEL = "claude-sonnet-5-5"
+    // Se der erro 404, o nome mudou: tente "gemini-flash-latest"
+    private const val MODEL = "gemini-3.7-flash"
 
     private const val PROMPT =
         "Esta é a tela do jogo Hexa Sort (pilhas de hexágonos coloridos; juntar a mesma cor limpa o tabuleiro). " +
@@ -30,35 +31,46 @@ object BoardAnalyzer {
             small.compress(Bitmap.CompressFormat.JPEG, 70, out)
             val b64 = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
 
-            val image = JSONObject()
-                .put("type", "image")
-                .put("source", JSONObject()
-                    .put("type", "base64")
-                    .put("media_type", "image/jpeg")
-                    .put("data", b64))
-            val text = JSONObject().put("type", "text").put("text", PROMPT)
+            val image = JSONObject().put(
+                "inline_data",
+                JSONObject().put("mime_type", "image/jpeg").put("data", b64)
+            )
+            val text = JSONObject().put("text", PROMPT)
             val body = JSONObject()
-                .put("model", MODEL)
-                .put("max_tokens", 200)
-                .put("messages", JSONArray().put(JSONObject()
-                    .put("role", "user")
-                    .put("content", JSONArray().put(image).put(text))))
+                .put("contents", JSONArray().put(
+                    JSONObject().put("parts", JSONArray().put(image).put(text))
+                ))
+                .put("generationConfig", JSONObject().put("responseMimeType", "application/json"))
 
-            val conn = URL("https://api.anthropic.com/v1/messages").openConnection() as HttpURLConnection
+            val url = "https://generativelanguage.googleapis.com/v1beta/models/$MODEL:generateContent"
+            val conn = URL(url).openConnection() as HttpURLConnection
             conn.requestMethod = "POST"
-            conn.setRequestProperty("x-api-key", apiKey)
-            conn.setRequestProperty("anthropic-version", "2023-06-01")
+            conn.setRequestProperty("x-goog-api-key", apiKey)
             conn.setRequestProperty("content-type", "application/json")
             conn.doOutput = true
             conn.connectTimeout = 15000
-            conn.readTimeout = 30000
+            conn.readTimeout = 40000
             conn.outputStream.use { it.write(body.toString().toByteArray()) }
 
-            if (conn.responseCode != 200) {
-                return Hint(-1f, -1f, -1f, -1f, "Erro ${conn.responseCode}: confira chave e saldo")
+            val code = conn.responseCode
+            if (code != 200) {
+                val msg = when (code) {
+                    429 -> "Limite grátis atingido, espere um pouco"
+                    404 -> "Modelo não encontrado: troque o MODEL"
+                    400, 403 -> "Erro $code: confira a chave"
+                    else -> "Erro $code"
+                }
+                return Hint(-1f, -1f, -1f, -1f, msg)
             }
+
             val reply = conn.inputStream.bufferedReader().readText()
-            val answer = JSONObject(reply).getJSONArray("content").getJSONObject(0).getString("text")
+            val parts = JSONObject(reply)
+                .getJSONArray("candidates").getJSONObject(0)
+                .getJSONObject("content").getJSONArray("parts")
+            val sb = StringBuilder()
+            for (i in 0 until parts.length()) sb.append(parts.getJSONObject(i).optString("text"))
+            val answer = sb.toString()
+
             val json = JSONObject(answer.substring(answer.indexOf('{'), answer.lastIndexOf('}') + 1))
             Hint(
                 json.getDouble("fx").toFloat(), json.getDouble("fy").toFloat(),
