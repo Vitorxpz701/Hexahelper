@@ -1,4 +1,3 @@
-
 package com.exemplo.hexahelper
 
 import android.app.Activity
@@ -41,7 +40,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(48, 96, 48, 48)
         }
         layout.addView(TextView(this).apply {
-            text = "HexaHelper\n\nCole sua chave da API da Anthropic:"
+            text = "HexaHelper\n\nCole sua chave da API do Gemini:"
         })
         keyField = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
