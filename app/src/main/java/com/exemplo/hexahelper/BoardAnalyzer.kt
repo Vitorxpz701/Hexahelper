@@ -13,7 +13,7 @@ data class Hint(val fx: Float, val fy: Float, val tx: Float, val ty: Float, val 
 object BoardAnalyzer {
 
     // Se der erro 404, o nome mudou: tente "gemini-flash-latest"
-    private const val MODEL = "gemini-3.7-flash"
+    private const val MODEL = "gemini-flash-latest"
 
     private const val PROMPT =
         "Esta é a tela do jogo Hexa Sort (pilhas de hexágonos coloridos; juntar a mesma cor limpa o tabuleiro). " +
