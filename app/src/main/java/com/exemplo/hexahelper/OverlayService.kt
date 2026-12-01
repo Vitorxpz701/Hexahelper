@@ -155,7 +155,7 @@ class OverlayService : Service() {
         override fun run() {
             if (!hintsOn) return
             analyze()
-            handler.postDelayed(this, 6000)
+            handler.postDelayed(this, 10000)
         }
     }
 
